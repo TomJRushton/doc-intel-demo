@@ -74,7 +74,7 @@ data "aws_iam_policy_document" "trust_plan" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo}:environment:plan"]
+      values   = ["repo:${local.repo}:environment:plan", "${var.github_sub_prefix}:environment:plan"]
     }
   }
 }
@@ -94,7 +94,7 @@ data "aws_iam_policy_document" "trust_apply" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo}:environment:prod"]
+      values   = ["repo:${local.repo}:environment:prod", "${var.github_sub_prefix}:environment:prod"]
     }
   }
 }
