@@ -1,0 +1,13 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+plan.txt
+.terraform.lock.hcl.bak
+*.tfvars
+!*.tfvars.example
+.env
+.databricks/
+__pycache__/
+.venv/
