@@ -49,5 +49,5 @@ variable "databricks_account_id" {
 resource "aws_ssm_parameter" "deploy_marker" {
   name  = "/${var.project}/deploy-marker"
   type  = "String"
-  value = "v2"
+  value = "v3"
 }
