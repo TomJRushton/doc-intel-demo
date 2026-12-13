@@ -21,3 +21,8 @@ variable "github_repo" {
 output "tf_state_bucket" { value = aws_s3_bucket.tf_state.bucket }
 output "plan_role_arn" { value = aws_iam_role.plan.arn }
 output "apply_role_arn" { value = aws_iam_role.apply.arn }
+
+variable "github_sub_prefix" {
+  type        = string
+  description = "OIDC sub prefix GitHub sends (immutable format), e.g. repo:owner@id/repo@id"
+}
