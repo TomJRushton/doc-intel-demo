@@ -2,13 +2,13 @@ resources:
   jobs:
     doc_intel_pipeline:
       name: doc-intel-pipeline
-      description: Bronze ingestion -> Silver parsing (Gold chunking and index sync are added next)
+      description: Bronze ingestion -> Silver parsing -> Gold chunking -> vector index sync
       max_concurrent_runs: 1
 
       parameters:
         - name: max_docs        # 0 = all pending; set to e.g. 2 for a cheap test run
           default: "0"
-        - name: reprocess       # true = re-parse every document in Silver
+        - name: reprocess       # true = rebuild every document in Silver and Gold
           default: "false"
 
       tasks:
@@ -32,10 +32,35 @@ resources:
               - "--reprocess"
               - "{{job.parameters.reprocess}}"
 
+        - task_key: gold_chunk
+          depends_on:
+            - task_key: silver_parse
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/gold/chunk.py
+            parameters:
+              - "--catalog"
+              - "${var.catalog}"
+              - "--reprocess"
+              - "{{job.parameters.reprocess}}"
+
+        - task_key: gold_index
+          depends_on:
+            - task_key: gold_chunk
+          environment_key: sdk
+          spark_python_task:
+            python_file: ../src/gold/index.py
+            parameters: ["--catalog", "${var.catalog}"]
+
       environments:
         - environment_key: default
           spec:
             environment_version: "3"   # 3+ needed for VARIANT, which ai_parse_document returns
+        - environment_key: sdk
+          spec:
+            environment_version: "3"
+            dependencies:
+              - databricks-sdk>=0.40.0
 
       # Runs automatically when files land in the raw_docs volume.
       trigger:
