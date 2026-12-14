@@ -1,0 +1,18 @@
+resources:
+  apps:
+    mcp_doc_intel:
+      name: mcp-doc-intel
+      description: MCP search tools (semantic, keyword, list) over the doc_intel Gold layer
+      source_code_path: ../apps/mcp_server
+
+      # The SQL warehouse keyword_search runs on. The app's service principal gets CAN USE on it.
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+
+      # Who may call the server. Workspace admins can always use it; add others here.
+      permissions:
+        - level: CAN_USE
+          user_name: ${var.demo_user}

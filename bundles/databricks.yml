@@ -1,4 +1,4 @@
-# Databricks Asset Bundle: ingestion and processing jobs.
+# Databricks Asset Bundle: ingestion/processing job and the MCP search app.
 # Host and auth come from environment variables (DATABRICKS_HOST + GitHub OIDC in CI,
 # or your CLI profile locally: databricks bundle deploy -p ws).
 
@@ -9,6 +9,13 @@ variables:
   catalog:
     description: Unity Catalog catalog for all layers
     default: doc_intel
+  warehouse_id:
+    description: SQL warehouse used by keyword_search in the MCP app
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
+  demo_user:
+    description: Person allowed to use the MCP app (CAN USE)
+    default: tomrushton55@hotmail.com
 
 include:
   - resources/*.yml

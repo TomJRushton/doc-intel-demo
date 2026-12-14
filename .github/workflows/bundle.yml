@@ -43,3 +43,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@main
       - run: databricks bundle deploy -t prod
+      - name: Deploy and start the MCP app
+        run: databricks bundle run mcp_doc_intel -t prod
