@@ -70,13 +70,16 @@ CREATE OR REPLACE TEMP VIEW pending AS
 SELECT doc_id, file_name, title, publisher, source_url, licence, content
 FROM {C}.bronze.documents WHERE doc_id IN ({id_list})""")
 
-# ---------- Parse (one AI call per document; cached so it runs once) ----------
-parsed = spark.sql("""
-SELECT doc_id, file_name, title, publisher, source_url, licence,
-       ai_parse_document(content, map('version', '2.0')) AS p
-FROM pending""").cache()
-parsed.createOrReplaceTempView("parsed")
-parsed.count()  # materialise the cache: the parse happens here
+# ---------- Parse (one AI call per document) ----------
+# Serverless can't cache DataFrames, so the parse result is written once to a staging Delta table
+# and every later step reads from that table: the (paid) parse runs exactly once per document.
+spark.sql(f"""
+CREATE OR REPLACE TABLE {C}.silver._parse_staging
+COMMENT 'Scratch: raw ai_parse_document output for the latest Silver batch'
+AS SELECT doc_id, file_name, title, publisher, source_url, licence,
+          ai_parse_document(content, map('version', '2.0')) AS p
+   FROM pending""")
+spark.sql(f"CREATE OR REPLACE TEMP VIEW parsed AS SELECT * FROM {C}.silver._parse_staging")
 
 # ---------- Elements: one row per content block, cleaned ----------
 spark.sql("""
