@@ -1,0 +1,24 @@
+resources:
+  jobs:
+    doc_intel_pipeline:
+      name: doc-intel-pipeline
+      description: Bronze ingestion of source PDFs (Silver and Gold tasks are added on Tuesday)
+      max_concurrent_runs: 1
+
+      tasks:
+        - task_key: bronze_ingest
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/bronze/ingest.py
+            parameters: ["--catalog", "${var.catalog}"]
+
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+
+      # Runs automatically when files land in the raw_docs volume (used in Wednesday's functional test).
+      trigger:
+        pause_status: UNPAUSED
+        file_arrival:
+          url: /Volumes/${var.catalog}/bronze/raw_docs/

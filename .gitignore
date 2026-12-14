@@ -11,3 +11,7 @@ plan.txt
 .databricks/
 __pycache__/
 .venv/
+data/pdfs/
+data/holdback/
+scp-*.json
+rcp-*.json
