@@ -2,8 +2,14 @@ resources:
   jobs:
     doc_intel_pipeline:
       name: doc-intel-pipeline
-      description: Bronze ingestion of source PDFs (Silver and Gold tasks are added on Tuesday)
+      description: Bronze ingestion -> Silver parsing (Gold chunking and index sync are added next)
       max_concurrent_runs: 1
+
+      parameters:
+        - name: max_docs        # 0 = all pending; set to e.g. 2 for a cheap test run
+          default: "0"
+        - name: reprocess       # true = re-parse every document in Silver
+          default: "false"
 
       tasks:
         - task_key: bronze_ingest
@@ -12,12 +18,26 @@ resources:
             python_file: ../src/bronze/ingest.py
             parameters: ["--catalog", "${var.catalog}"]
 
+        - task_key: silver_parse
+          depends_on:
+            - task_key: bronze_ingest
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/silver/parse.py
+            parameters:
+              - "--catalog"
+              - "${var.catalog}"
+              - "--max-docs"
+              - "{{job.parameters.max_docs}}"
+              - "--reprocess"
+              - "{{job.parameters.reprocess}}"
+
       environments:
         - environment_key: default
           spec:
-            environment_version: "2"
+            environment_version: "3"   # 3+ needed for VARIANT, which ai_parse_document returns
 
-      # Runs automatically when files land in the raw_docs volume (used in Wednesday's functional test).
+      # Runs automatically when files land in the raw_docs volume.
       trigger:
         pause_status: UNPAUSED
         file_arrival:
