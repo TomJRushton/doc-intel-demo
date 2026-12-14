@@ -1,0 +1,45 @@
+name: bundle
+
+# Validates the Databricks Asset Bundle on PRs; deploys it after approval on main.
+# Skipped until vars.DATABRICKS_HOST is set (i.e. the workspace exists).
+
+on:
+  pull_request:
+    paths: ["bundles/**", ".github/workflows/bundle.yml"]
+  push:
+    branches: [main]
+    paths: ["bundles/**", ".github/workflows/bundle.yml"]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  DATABRICKS_AUTH_TYPE: github-oidc
+  DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+  DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: bundles
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request' && vars.DATABRICKS_HOST != ''
+    runs-on: ubuntu-latest
+    environment: plan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle validate -t prod
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DATABRICKS_HOST != ''
+    runs-on: ubuntu-latest
+    environment: prod
+    concurrency: bundle-deploy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - run: databricks bundle deploy -t prod

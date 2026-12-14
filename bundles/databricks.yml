@@ -1,0 +1,20 @@
+# Databricks Asset Bundle: ingestion and processing jobs.
+# Host and auth come from environment variables (DATABRICKS_HOST + GitHub OIDC in CI,
+# or your CLI profile locally: databricks bundle deploy -p ws).
+
+bundle:
+  name: doc_intel
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for all layers
+    default: doc_intel
+
+include:
+  - resources/*.yml
+
+targets:
+  prod:
+    default: true
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
