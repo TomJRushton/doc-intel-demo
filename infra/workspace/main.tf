@@ -142,4 +142,23 @@ resource "databricks_grants" "catalog" {
     principal  = var.deploy_sp_application_id
     privileges = ["ALL_PRIVILEGES"]
   }
+  # MCP app runtime identity: may enter the catalog, nothing more at this level.
+  dynamic "grant" {
+    for_each = var.mcp_app_sp_client_id == "" ? [] : [var.mcp_app_sp_client_id]
+    content {
+      principal  = grant.value
+      privileges = ["USE_CATALOG"]
+    }
+  }
+}
+
+# Least-privilege runtime identity for the MCP app: read-only on gold (the chunks table and its
+# vector index). No grants on bronze or silver, so the app cannot see raw documents or parsing data.
+resource "databricks_grants" "gold_mcp_read" {
+  count  = var.mcp_app_sp_client_id == "" ? 0 : 1
+  schema = "${databricks_catalog.doc_intel.name}.${databricks_schema.layer["gold"].name}"
+  grant {
+    principal  = var.mcp_app_sp_client_id
+    privileges = ["USE_SCHEMA", "SELECT"]
+  }
 }

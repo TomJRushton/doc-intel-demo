@@ -1,0 +1,9 @@
+command: ["python", "app.py"]
+
+env:
+  - name: VS_INDEX
+    value: doc_intel.gold.chunks_index
+  - name: CHUNKS_TABLE
+    value: doc_intel.gold.chunks
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse   # injected from the app's sql-warehouse resource

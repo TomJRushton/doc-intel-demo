@@ -30,3 +30,8 @@ output "workspace_url" {
 output "workspace_id" {
   value = databricks_mws_workspaces.this.workspace_id
 }
+
+output "claude_mcp_client_id" {
+  description = "OAuth client ID to paste into Claude's custom connector"
+  value       = databricks_custom_app_integration.claude_mcp.client_id
+}

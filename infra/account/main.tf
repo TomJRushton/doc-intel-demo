@@ -74,3 +74,18 @@ resource "databricks_mws_permission_assignment" "deploy_sp" {
   principal_id = data.databricks_service_principal.deploy.id
   permissions  = ["ADMIN"]
 }
+
+# ---------------- OAuth connection Claude uses to sign in to the MCP app ----------------
+# Public client (no secret): users sign in with their own Databricks identity; access to the
+# MCP app itself is then gated by CAN USE on the app.
+resource "databricks_custom_app_integration" "claude_mcp" {
+  provider      = databricks.mws
+  name          = "${local.prefix}-claude-mcp"
+  confidential  = false
+  redirect_urls = ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"]
+  scopes        = ["all-apis", "offline_access"]
+  token_access_policy {
+    access_token_ttl_in_minutes  = 60
+    refresh_token_ttl_in_minutes = 10080
+  }
+}

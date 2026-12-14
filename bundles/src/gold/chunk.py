@@ -122,6 +122,8 @@ def build_chunks(meta: dict, elements: list) -> list:
             continue
         if etype == "table":
             content = table_to_text(content)
+        else:
+            content = html.unescape(re.sub(r"</?(u|b|i|em|strong|sup|sub|span)[^>]*>", "", content, flags=re.I))
         buf.append(content)
         pages.append(page)
         only_overlap = False
