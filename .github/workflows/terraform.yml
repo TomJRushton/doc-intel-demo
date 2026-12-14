@@ -1,5 +1,9 @@
 name: terraform
 
+# Two stacks, applied in order:
+#   infra/account   - AWS network + Databricks workspace (account-level API)
+#   infra/workspace - Unity Catalog objects (workspace-level API); skipped until vars.DATABRICKS_HOST is set
+
 on:
   pull_request:
   push:
@@ -7,64 +11,97 @@ on:
     paths: ["infra/**", ".github/workflows/terraform.yml"]
 
 permissions:
-  id-token: write      # OIDC to AWS and Databricks — no stored keys
+  id-token: write
   contents: read
-  pull-requests: write # post plan as a PR comment
+  pull-requests: write
 
 env:
   TF_IN_AUTOMATION: "true"
   TF_VAR_databricks_account_id: ${{ vars.DATABRICKS_ACCOUNT_ID }}
+  TF_VAR_admin_user_email: ${{ vars.ADMIN_USER_EMAIL }}
+  TF_VAR_deploy_sp_application_id: ${{ vars.DATABRICKS_CLIENT_ID }}
   DATABRICKS_AUTH_TYPE: github-oidc
-  DATABRICKS_HOST: https://accounts.cloud.databricks.com
-  DATABRICKS_ACCOUNT_ID: ${{ vars.DATABRICKS_ACCOUNT_ID }}
   DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
 
 defaults:
   run:
-    shell: bash  # enables -eo pipefail so a failed plan fails the job
+    shell: bash
     working-directory: infra
 
 jobs:
   plan:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    environment: plan # no reviewers; OIDC subject = environment:plan -> read-only role
+    environment: plan
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
-        with: { terraform_version: "1.10.5" }
+        with: { terraform_version: "1.10.5", terraform_wrapper: false }
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
           aws-region: eu-west-2
       - run: terraform fmt -check -recursive
-      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
-      - run: terraform validate
-      - id: plan
-        run: terraform plan -input=false -no-color -lock=false -out=tfplan | tee plan.txt
-      - name: Comment plan on PR
+
+      - name: Plan account stack
+        working-directory: infra/account
+        env:
+          DATABRICKS_HOST: https://accounts.cloud.databricks.com
+          DATABRICKS_ACCOUNT_ID: ${{ vars.DATABRICKS_ACCOUNT_ID }}
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform validate
+          terraform plan -input=false -no-color -lock=false | tee ../plan-account.txt
+
+      - name: Plan workspace stack
+        if: vars.DATABRICKS_HOST != ''
+        working-directory: infra/workspace
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform validate
+          terraform plan -input=false -no-color -lock=false | tee ../plan-workspace.txt
+
+      - name: Comment plans on PR
         uses: actions/github-script@v7
         with:
           script: |
             const fs = require('fs');
-            const plan = fs.readFileSync('infra/plan.txt', 'utf8').slice(-60000);
-            await github.rest.issues.createComment({
-              ...context.repo, issue_number: context.issue.number,
-              body: '### Terraform plan\n```\n' + plan + '\n```'
-            });
+            const read = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').slice(-30000) : '(skipped: DATABRICKS_HOST not set yet)';
+            const body = '### Terraform plan: infra/account\n```\n' + read('infra/plan-account.txt') + '\n```\n' +
+                         '### Terraform plan: infra/workspace\n```\n' + read('infra/plan-workspace.txt') + '\n```';
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
 
   apply:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: prod # requires reviewer approval; OIDC subject = environment:prod -> apply role
+    environment: prod
     concurrency: terraform-apply
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
-        with: { terraform_version: "1.10.5" }
+        with: { terraform_version: "1.10.5", terraform_wrapper: false }
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
           aws-region: eu-west-2
-      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
-      - run: terraform apply -input=false -auto-approve
+
+      - name: Apply account stack
+        working-directory: infra/account
+        env:
+          DATABRICKS_HOST: https://accounts.cloud.databricks.com
+          DATABRICKS_ACCOUNT_ID: ${{ vars.DATABRICKS_ACCOUNT_ID }}
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform apply -input=false -auto-approve
+          echo "Workspace URL: $(terraform output -raw workspace_url)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply workspace stack
+        if: vars.DATABRICKS_HOST != ''
+        working-directory: infra/workspace
+        env:
+          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform apply -input=false -auto-approve
